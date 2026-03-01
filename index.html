@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UPLINK SYSTEMS — Reliable Software for Autonomous Machines</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   RESET & BASE
+============================================================ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+:root {
+  --black:      #050505;
+  --white:      #f0ede8;
+  --gray-dark:  #111111;
+  --gray-mid:   #2a2a2a;
+  --gray-light: #888888;
+  --accent:     #e8e2d9;
+  --pad-x: clamp(20px, 5vw, 80px);
+  --pad-y: clamp(64px, 10vw, 120px);
+}
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Cormorant Garamond', serif;
+  overflow-x: hidden;
+  animation: bgPulse 60s ease-in-out infinite alternate;
+}
+
+/* ============================================================
+   CUSTOM CURSOR — desktop only
+============================================================ */
+.cursor, .cursor-ring { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  body { cursor: none; }
+  .cursor {
+    display: block; position: fixed;
+    width: 10px; height: 10px;
+    background: var(--white); border-radius: 50%;
+    pointer-events: none; z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s;
+  }
+  .cursor-ring {
+    display: block; position: fixed;
+    width: 36px; height: 36px;
+    border: 1px solid rgba(240,237,232,0.35); border-radius: 50%;
+    pointer-events: none; z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: width 0.3s, height 0.3s;
+  }
+}
+
+/* ============================================================
+   STARFIELD
+============================================================ */
+#starfield {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  z-index: 0; pointer-events: none;
+}
+section { position: relative; z-index: 1; }
+
+/* ============================================================
+   PROGRESS BAR
+============================================================ */
+#progressBar {
+  position: fixed; top: 0; left: 0; height: 3px;
+  background: var(--accent); width: 0; z-index: 300;
+}
+
+/* ============================================================
+   HAMBURGER
+============================================================ */
+.hamburger {
+  display: none; flex-direction: column; gap: 5px;
+  background: none; border: none; cursor: pointer; padding: 4px; z-index: 200;
+}
+.hamburger span {
+  display: block; width: 24px; height: 1px;
+  background: var(--white); transition: transform 0.3s, opacity 0.3s;
+}
+.hamburger.open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.hamburger.open span:nth-child(2) { opacity: 0; }
+.hamburger.open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+/* ============================================================
+   NAV
+============================================================ */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  padding: 22px var(--pad-x);
+  display: flex; justify-content: space-between; align-items: center;
+  background: linear-gradient(to bottom, rgba(5,5,5,0.88) 0%, transparent 100%);
+  backdrop-filter: blur(3px);
+}
+.nav-logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(20px, 3vw, 28px); letter-spacing: 0.12em;
+  color: var(--white); text-decoration: none; z-index: 200;
+}
+.nav-links { display: flex; gap: clamp(18px, 3vw, 48px); list-style: none; }
+.nav-links a {
+  position: relative;
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(9px, 1.1vw, 11px); letter-spacing: 0.2em;
+  text-transform: uppercase; color: var(--white);
+  text-decoration: none; opacity: 0.55; transition: opacity 0.3s;
+}
+.nav-links a::after {
+  content: '';
+  position: absolute; bottom: -4px; left: 0;
+  width: 100%; height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s;
+}
+.nav-links a:hover { opacity: 1; }
+.nav-links a:hover::after { transform: scaleX(1); }
+
+@media (max-width: 768px) {
+  .hamburger { display: flex; }
+  .nav-links {
+    position: fixed; inset: 0; background: var(--black);
+    flex-direction: column; justify-content: center; align-items: center;
+    gap: 36px; opacity: 0; pointer-events: none;
+    transition: opacity 0.35s; z-index: 150;
+  }
+  .nav-links.open { opacity: 1; pointer-events: all; }
+  .nav-links a { font-size: 12px; opacity: 0.7; }
+}
+
+/* ============================================================
+   SHARED STYLES
+============================================================ */
+.section-label {
+  display: block;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--gray-light); margin-bottom: 18px;
+}
+.section-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(38px, 6.5vw, 80px);
+  letter-spacing: 0.03em; line-height: 0.95; margin-bottom: 28px;
+}
+.section-body {
+  font-size: clamp(15px, 1.8vw, 18px);
+  font-weight: 300; line-height: 1.8; color: var(--gray-light);
+}
+
+/* ============================================================
+   SCROLL REVEAL
+============================================================ */
+.reveal { opacity: 0; transform: translateY(32px); transition: opacity 0.75s ease, transform 0.75s ease; }
+.reveal.visible { opacity: 1; transform: none; }
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+.reveal-delay-4 { transition-delay: 0.4s; }
+.reveal-delay-5 { transition-delay: 0.5s; }
+
+/* ============================================================
+   KEYFRAMES
+============================================================ */
+@keyframes fadeUp   { from { opacity:0; transform:translateY(28px); } to { opacity:1; transform:none; } }
+@keyframes fadeIn   { from { opacity:0; } to { opacity:1; } }
+@keyframes lineGrow { 0%,100%{opacity:.3;transform:scaleY(.5)} 50%{opacity:1;transform:scaleY(1)} }
+@keyframes rotateSlow { from{transform:translateY(-50%) rotate(0deg)} to{transform:translateY(-50%) rotate(360deg)} }
+@keyframes planetFloat { 0% { transform: translateY(0); } 50% { transform: translateY(-20px); } 100% { transform: translateY(0); } }
+@keyframes bgPulse { 0%,100%{background:var(--black);} 50%{background:#111;} }
+@keyframes dotFade { to { opacity:0; transform: translate(-50%, -50%) scale(2); } }
+
+/* ============================================================
+   1. HERO
+============================================================ */
+#hero {
+  min-height: 100svh;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 100px var(--pad-x) clamp(48px, 8vw, 80px);
+  overflow: hidden;
+}
+.hero-planet {
+  position: absolute;
+  right: clamp(-180px, -10vw, -60px);
+  top: 50%;
+  width: clamp(240px, 38vw, 520px); height: clamp(240px, 38vw, 520px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #0044ff, #6200ff);
+  box-shadow: inset -30px -14px 60px rgba(0,0,0,.85), 0 0 100px rgba(255,255,255,.02);
+  border: 1px solid rgba(255,255,255,.07);
+  opacity: 0;
+  animation: fadeIn 2s 0.3s forwards, rotateSlow 100s 2.3s linear infinite, planetFloat 20s ease-in-out 2.3s infinite;
+}
+.hero-eyebrow {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(9px, 1.5vw, 11px); letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--gray-light); margin-bottom: 18px;
+  opacity: 0; animation: fadeUp 1s 0.5s forwards;
+}
+.hero-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(58px, 13vw, 200px); line-height: 0.88; letter-spacing: -0.02em;
+  opacity: 0; animation: fadeUp 1s 0.7s forwards;
+}
+.hero-title .italic-line {
+  font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 300;
+  font-size: clamp(36px, 7.5vw, 120px);
+  display: block; padding-left: clamp(12px, 5vw, 80px); opacity: 0.6;
+}
+.hero-sub {
+  margin-top: clamp(20px, 3.5vw, 40px);
+  max-width: min(420px, 90%);
+  font-size: clamp(14px, 1.8vw, 18px); font-weight: 300; line-height: 1.75;
+  color: var(--gray-light);
+  opacity: 0; animation: fadeUp 1s 1s forwards;
+}
+.hero-cta {
+  margin-top: clamp(24px, 3.5vw, 48px);
+  opacity: 0; animation: fadeUp 1s 1.2s forwards;
+}
+.hero-cta a {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(10px, 1.2vw, 12px); letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--black); background: var(--white);
+  padding: clamp(13px, 1.8vw, 18px) clamp(24px, 3vw, 40px);
+  text-decoration: none; display: inline-block;
+  transition: transform 0.3s, background 0.3s;
+}
+.hero-cta a:hover { transform: scale(1.04); background: var(--accent); }
+
+.hero-scroll-hint {
+  position: absolute; right: var(--pad-x); bottom: clamp(32px, 6vw, 80px);
+  font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.2em;
+  text-transform: uppercase; color: var(--gray-light); writing-mode: vertical-rl;
+  opacity: 0; animation: fadeUp 1s 1.5s forwards;
+}
+.hero-scroll-hint::after {
+  content: ''; display: block; width: 1px; height: 50px;
+  background: var(--gray-light); margin: 12px auto 0;
+  animation: lineGrow 2.2s 2s infinite;
+}
+@media (max-width: 500px) {
+  .hero-scroll-hint { display: none; }
+  .hero-planet { opacity: 0.35; right: -120px; top: 25%; }
+}
+
+/* ============================================================
+   2. MISSION
+============================================================ */
+#mission {
+  padding: var(--pad-y) var(--pad-x);
+  border-top: 1px solid var(--gray-mid);
+}
+.mission-inner {
+  max-width: 1200px; margin: 0 auto;
+  display: grid; grid-template-columns: auto 1fr;
+  gap: clamp(32px, 7vw, 120px); align-items: center;
+}
+.mission-number {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(72px, 13vw, 200px); line-height: 1;
+  color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, 0.322);
+  user-select: none; flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .mission-inner { grid-template-columns: 1fr; }
+  .mission-number { display: none; }
+}
+
+/* ============================================================
+   3. TECHNOLOGY
+============================================================ */
+#technology {
+  padding: var(--pad-y) var(--pad-x);
+  border-top: 1px solid var(--gray-mid);
+}
+.tech-header {
+  max-width: 1200px; margin: 0 auto clamp(40px, 6vw, 72px);
+  display: flex; justify-content: space-between; align-items: flex-end;
+  gap: 32px; flex-wrap: wrap;
+}
+.tech-header-right {
+  max-width: 280px; font-size: clamp(13px, 1.6vw, 15px);
+  color: var(--gray-light); font-weight: 300; line-height: 1.7;
+}
+.tech-grid {
+  max-width: 1200px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+}
+.tech-card {
+  background: var(--gray-dark);
+  padding: clamp(24px, 4vw, 48px) clamp(20px, 3.5vw, 40px);
+  border: 1px solid var(--gray-mid);
+  transition: background 0.4s, border-color 0.4s;
+  position: relative; overflow: hidden;
+}
+.tech-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+  transform: translateX(-100%); transition: transform 0.6s;
+}
+.tech-card:hover::before { transform: translateX(100%); }
+.tech-card:hover { background: #161616; border-color: rgba(255,255,255,0.13); }
+.tech-num {
+  display: block; font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--gray-light); letter-spacing: 0.2em;
+  margin-bottom: clamp(20px, 3vw, 40px);
+}
+.tech-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(22px, 2.8vw, 34px); letter-spacing: 0.05em; margin-bottom: 10px;
+}
+.tech-desc {
+  font-size: clamp(13px, 1.4vw, 15px); font-weight: 300; line-height: 1.75; color: var(--gray-light);
+}
+@media (max-width: 880px) { .tech-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .tech-grid { grid-template-columns: 1fr; } }
+
+/* ============================================================
+   4. PROJECTS
+============================================================ */
+#projects {
+  padding: var(--pad-y) var(--pad-x);
+  border-top: 1px solid var(--gray-mid); background: var(--gray-dark);
+}
+.projects-inner { max-width: 1200px; margin: 0 auto; }
+.projects-list { margin-top: clamp(36px, 5vw, 72px); }
+.project-item {
+  display: grid;
+  grid-template-columns: 100px 1fr minmax(120px, auto) minmax(80px, auto);
+  gap: clamp(10px, 2.5vw, 40px); align-items: center;
+  padding: clamp(18px, 2.5vw, 30px) 0;
+  border-bottom: 1px solid var(--gray-mid);
+  transition: background 0.25s;
+}
+.project-item:hover { background: rgba(255,255,255,0.015); transform: translateX(4px); }
+.project-item { transition: background 0.25s, transform 0.2s; }
+.project-date {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(8px, 1.1vw, 11px); color: var(--gray-light); letter-spacing: 0.1em;
+}
+.project-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(20px, 3.2vw, 32px); letter-spacing: 0.05em;
+}
+.project-type {
+  font-size: clamp(11px, 1.4vw, 14px); color: var(--gray-light); font-style: italic;
+  text-align: right;
+}
+.project-status {
+  font-family: 'Space Mono', monospace; font-size: 8px;
+  letter-spacing: 0.15em; text-transform: uppercase;
+  padding: 6px 12px; border: 1px solid; text-align: center; white-space: nowrap;
+}
+.status-success { color: var(--white); border-color: rgba(255,255,255,0.45); }
+.status-upcoming { color: var(--gray-light); border-color: var(--gray-mid); }
+
+@media (max-width: 680px) {
+  .project-item {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto auto;
+    row-gap: 6px; column-gap: 12px;
+    padding: 18px 0;
+  }
+  .project-date  { grid-column: 1; grid-row: 1; }
+  .project-name  { grid-column: 1; grid-row: 2; font-size: 22px; }
+  .project-type { grid-column: 1; grid-row: 3; text-align: left; }
+  .project-status { grid-column: 2; grid-row: 1 / 4; align-self: center; font-size: 7px; padding: 5px 9px; }
+}
+
+/* ============================================================
+   5. STATS
+============================================================ */
+#stats {
+  padding: var(--pad-y) var(--pad-x);
+  border-top: 1px solid var(--gray-mid);
+}
+.stats-inner { max-width: 1200px; margin: 0 auto; }
+.stats-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: clamp(28px, 5vw, 60px); margin-top: clamp(40px, 6vw, 72px);
+}
+.stat-num {
+  display: block; font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(48px, 7.5vw, 96px); line-height: 0.9; letter-spacing: -0.02em;
+}
+.stat-unit {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: clamp(22px, 3.5vw, 32px); color: var(--gray-light);
+}
+.stat-label {
+  display: block; font-family: 'Space Mono', monospace;
+  font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--gray-light); margin-top: 12px; line-height: 1.5;
+}
+@media (max-width: 680px)  { .stats-grid { grid-template-columns: repeat(2,1fr); gap: 36px 24px; } }
+@media (max-width: 360px)  { .stats-grid { grid-template-columns: 1fr; } }
+
+/* ============================================================
+   6. TEAM
+============================================================ */
+#team {
+  padding: var(--pad-y) var(--pad-x);
+  border-top: 1px solid var(--gray-mid); background: var(--gray-dark);
+}
+.team-inner { max-width: 1200px; margin: 0 auto; }
+.team-grid {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 2px; margin-top: clamp(36px, 5vw, 72px); width: 100%; margin-left: auto; margin-right: auto;
+}
+.team-card {
+  position: relative; overflow: hidden;
+  aspect-ratio: 3/4; background: #111; border: 1px solid var(--gray-mid);
+}
+.team-avatar {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(40px, 6vw, 80px); color: rgba(255,255,255,0.05);
+  background: linear-gradient(145deg, #111, #1c1c1c); position: relative;
+}
+.team-avatar::before {
+  content: ''; position: absolute; inset: 18%; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.team-avatar::after {
+  content: ''; position: absolute; inset: 30%;
+  background: rgba(255,255,255,.025); border-radius: 50%;
+}
+.team-info {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: clamp(16px, 2.5vw, 28px) clamp(14px, 2vw, 24px);
+  background: linear-gradient(transparent, rgba(0,0,0,.92));
+  transform: translateY(32px); transition: transform 0.4s;
+}
+.team-card:hover .team-info { transform: none; }
+.team-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(16px, 2.2vw, 24px); letter-spacing: 0.05em;
+}
+.team-role {
+  font-family: 'Space Mono', monospace; font-size: 9px;
+  letter-spacing: 0.1em; color: var(--gray-light); margin-top: 4px; line-height: 1.5;
+}
+@media (max-width: 880px) { .team-grid { grid-template-columns: repeat(2,1fr); } }
+@media (max-width: 880px) { .team-info { transform: none; } }
+@media (max-width: 440px) { .team-grid { grid-template-columns: repeat(1,1fr); } }
+
+/* shooting stars removed */
+
+.cursor-dot {
+  position: fixed;
+  width: 6px; height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.8;
+  transform: translate(-50%, -50%);
+  animation: dotFade 0.5s forwards;
+}
+
+/* ============================================================
+   7. CONTACT
+============================================================ */
+#contact {
+  padding: var(--pad-y) var(--pad-x);
+  border-top: 1px solid var(--gray-mid);
+}
+.contact-inner { max-width: 880px; margin: 0 auto; }
+.contact-big {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(48px, 9.5vw, 130px); line-height: 0.9; letter-spacing: -0.01em;
+  margin-bottom: clamp(36px, 5.5vw, 64px);
+}
+.contact-big em {
+  font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 300; opacity: 0.42;
+}
+.contact-form {
+  display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 2vw, 22px);
+}
+.contact-form input,
+.contact-form textarea {
+  background: transparent; border: 1px solid var(--gray-mid);
+  color: var(--white); padding: clamp(13px, 1.8vw, 18px) clamp(14px, 2vw, 22px);
+  font-family: 'Cormorant Garamond', serif; font-size: clamp(14px, 1.6vw, 17px);
+  outline: none; transition: border-color 0.3s; width: 100%;
+}
+.contact-form input:focus,
+.contact-form textarea:focus { border-color: rgba(255,255,255,.4); }
+.contact-form input::placeholder,
+.contact-form textarea::placeholder { color: var(--gray-light); }
+.contact-form .full { grid-column: 1 / -1; }
+.contact-form textarea { height: 130px; resize: none; }
+.btn-send {
+  grid-column: 1 / -1;
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--black); background: var(--white); border: none;
+  padding: 17px 44px; cursor: pointer; display: inline-block; width: fit-content;
+  transition: transform 0.3s, opacity 0.3s;
+}
+.btn-send:hover { transform: scale(1.03); opacity: 0.88; }
+@media (max-width: 540px) {
+  .contact-form { grid-template-columns: 1fr; }
+  .btn-send { width: 100%; text-align: center; }
+}
+
+/* ============================================================
+   8. FOOTER
+============================================================ */
+footer {
+  border-top: 1px solid var(--gray-mid);
+  padding: clamp(28px, 4vw, 52px) var(--pad-x);
+  display: grid; grid-template-columns: auto 1fr auto;
+  gap: 20px; align-items: center;
+}
+.footer-logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(16px, 2.2vw, 22px); letter-spacing: 0.12em;
+}
+.footer-copy {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(7px, 0.9vw, 10px); letter-spacing: 0.12em;
+  color: var(--gray-light); text-align: center;
+}
+.footer-links { display: flex; gap: clamp(14px, 2.5vw, 32px); list-style: none; }
+.footer-links a {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(7px, 0.9vw, 10px); letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--gray-light);
+  text-decoration: none; transition: color 0.3s;
+}
+.footer-links a:hover { color: var(--white); }
+@media (max-width: 680px) {
+  footer { grid-template-columns: 1fr; text-align: center; gap: 16px; }
+  .footer-links { justify-content: center; flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<canvas id="starfield"></canvas>
+
+<!-- Progress indicator -->
+<div id="progressBar"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo"><img src="2-removebg-preview.png" style="width:100px; height:100px;" alt=""></a>
+  <button class="hamburger" id="hamburger" aria-label="Toggle navigation">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#mission"    onclick="closeNav()">Mission</a></li>
+    <li><a href="#technology" onclick="closeNav()">Technology</a></li>
+    <li><a href="#projects"   onclick="closeNav()">Projects</a></li>
+    <li><a href="#stats"      onclick="closeNav()">Stats</a></li>
+    <li><a href="#team"       onclick="closeNav()">Team</a></li>
+    <li><a href="#contact"    onclick="closeNav()">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- 1. HERO -->
+<section id="hero">
+  <div class="hero-planet"></div>
+  <p class="hero-eyebrow">Est. 2021 — Embedded Systems &amp; Research</p>
+  <h1 class="hero-title">
+    RELIABLE
+    <span style="padding-bottom: 20px; padding-top: 1px;" class="italic-line">SOFTWARE</span>
+    
+    FOUNDATIONS
+  </h1>
+  <p class="hero-sub">We develop embedded operating systems, device frameworks, and mission‑critical infrastructure for long‑duration, fault‑tolerant environments.</p>
+  <div class="hero-cta"><a href="#mission">Learn More ↓</a></div>
+  <span class="hero-scroll-hint">Scroll</span>
+</section>
+
+<!-- 2. MISSION -->
+<section id="mission">
+  <div class="mission-inner">
+    <div class="mission-number reveal">01</div>
+    <div class="mission-content">
+      <span class="section-label reveal">Our Mission</span>
+      <h2 class="section-title reveal">ENGINEERING<br>RELIABILITY</h2>
+      <p class="section-body reveal reveal-delay-1">
+        Uplink Systems is a research-focused engineering lab dedicated to building reliable, low-level software for autonomous machines and space systems. We develop embedded operating systems, device frameworks, and mission-critical infrastructure designed for long-duration, fault-tolerant environments.
+        <br><br>
+        Inspired by the precision of early aerospace engineering and the clarity of modern system design, BlackBox Systems focuses on performance, stability, and intelligent autonomy. Our goal is to create robust software foundations that power satellites, robotics, and next-generation infrastructure—where reliability is not optional, and systems must think, adapt, and endure.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. TECHNOLOGY -->
+<section id="technology">
+  <div class="tech-header">
+    <div>
+      <span class="section-label">Our Technology</span>
+      <h2 class="section-title reveal">Systems<br>&amp; SYSTEMS</h2>
+    </div>
+    <p class="tech-header-right reveal">Inspired by aerospace precision and modern system clarity, we build software that performs, stabilizes, and adapts.</p>
+  </div>
+  <div class="tech-grid">
+    <div class="tech-card reveal">
+      <span class="tech-num">01</span>
+      <h3 class="tech-name">REAL‑TIME KERNEL</h3>
+      <p class="tech-desc">A lean, deterministic operating core designed for long‑duration autonomy and extreme fault tolerance.</p>
+    </div>
+    <div class="tech-card reveal reveal-delay-1">
+      <span class="tech-num">02</span>
+      <h3 class="tech-name">DEVICE FRAMEWORK</h3>
+      <p class="tech-desc">Modular libraries that unify sensor, actuator, and bus interactions across heterogeneous platforms.</p>
+    </div>
+    <div class="tech-card reveal reveal-delay-2">
+      <span class="tech-num">03</span>
+      <h3 class="tech-name">FAULT‑TOLERANT MIDDLEWARE</h3>
+      <p class="tech-desc">Infrastructure services for communications, power management, and watchdog recovery under failure conditions.</p>
+    </div>
+    <div class="tech-card reveal reveal-delay-1">
+      <span class="tech-num">04</span>
+      <h3 class="tech-name">ADAPTIVE AUTONOMY</h3>
+      <p class="tech-desc">AI-based modules that observe, learn, and adjust behaviour to keep systems running under unforeseen conditions.</p>
+    </div>
+    <div class="tech-card reveal reveal-delay-2">
+      <span class="tech-num">05</span>
+      <h3 class="tech-name">VOID DEPOT</h3>
+      <p class="tech-desc">Modular in-orbit refueling station. Cryogenic propellant storage with zero-boil-off insulation technology.</p>
+    </div>
+    <div class="tech-card reveal reveal-delay-3">
+      <span class="tech-num">06</span>
+      <h3 class="tech-name">SENTINEL AI</h3>
+      <p class="tech-desc">Autonomous launch commit and range safety system. Processes 40,000 sensor inputs per second for real-time abort decisions.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4. PROJECTS -->
+<section id="projects">
+  <div class="projects-inner">
+    <span class="section-label">Project Record</span>
+    <h2 class="section-title reveal">SOFTWARE<br>MANIFEST</h2>
+    <div class="projects-list">
+      <div class="project-item reveal">
+        <span class="project-date">MAR 2024</span>
+        <span class="project-name">BB_OS 1.0</span>
+        <span class="project-type">Initial release</span>
+        <span class="project-status status-success">Released</span>
+      </div>
+      <div class="project-item reveal">
+        <span class="project-date">JUL 2024</span>
+        <span class="project-name">Device FW 2.1</span>
+        <span class="project-type">Field deployment</span>
+        <span class="project-status status-success">Released</span>
+      </div>
+      <div class="project-item reveal">
+        <span class="project-date">NOV 2024</span>
+        <span class="project-name">CommMesh 3.0</span>
+        <span class="project-type">Network upgrade</span>
+        <span class="project-status status-success">Released</span>
+      </div>
+      <div class="project-item reveal">
+        <span class="project-date">APR 2025</span>
+        <span class="project-name">RT Kernel 4.5</span>
+        <span class="project-type">Long‑duration build</span>
+        <span class="project-status status-success">Released</span>
+      </div>
+      <div class="project-item reveal">
+        <span class="project-date">SEP 2025</span>
+        <span class="project-name">Autonomy AI β</span>
+        <span class="project-type">Prototype</span>
+        <span class="project-status status-upcoming">Upcoming</span>
+      </div>
+      <div class="project-item reveal">
+        <span class="project-date">JAN 2026</span>
+        <span class="project-name">BlackBox 1.0</span>
+        <span class="project-type">Full platform</span>
+        <span class="project-status status-upcoming">Upcoming</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. STATS -->
+<section id="stats">
+  <div class="stats-inner">
+    <span class="section-label">By The Numbers</span>
+    <h2 class="section-title reveal">THE RECORD<br>SPEAKS</h2>
+    <div class="stats-grid">
+      <div class="stat-item reveal">
+        <span class="stat-num">20<span class="stat-unit">+</span></span>
+        <span class="stat-label">Stable Releases</span>
+      </div>
+      <div class="stat-item reveal reveal-delay-1">
+        <span class="stat-num">99<span class="stat-unit">%</span></span>
+        <span class="stat-label">Uptime Rate</span>
+      </div>
+      <div class="stat-item reveal reveal-delay-2">
+        <span class="stat-num">10<span class="stat-unit">+</span></span>
+        <span class="stat-label">Platforms Supported</span>
+      </div>
+      <div class="stat-item reveal reveal-delay-3">
+        <span class="stat-num">240<span class="stat-unit">+</span></span>
+        <span class="stat-label">Engineers Worldwide</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. TEAM -->
+<section id="team">
+  <div class="team-inner">
+    <span class="section-label">The People</span>
+    <h2 class="section-title reveal">VISIONARIES<br>&amp; BUILDERS</h2>
+    <div class="team-grid">
+      <div class="team-card reveal">
+        <div class="team-avatar">AP</div>
+        <div class="team-info">
+          <p class="team-name">Aaditya Pandey</p>
+          <p class="team-role">Founder &amp; CEO</p>
+        </div>
+      </div>
+      <div class="team-card reveal reveal-delay-1">
+        <div class="team-avatar">AS</div>
+        <div class="team-info">
+          <p class="team-name">Aniket Shankar</p>
+          <p class="team-role">Chief Propulsion Engineer</p>
+        </div>
+      </div>
+      <div class="team-card reveal reveal-delay-2">
+        <div class="team-avatar">NR</div>
+        <div class="team-info">
+          <p class="team-name">Namah Rawool</p>
+          <p class="team-role">VP Flight Operations</p>
+        </div>
+      </div>
+      <div class="team-card reveal reveal-delay-3">
+        <div class="team-avatar">SS</div>
+        <div class="team-info">
+          <p class="team-name">Samarth Salaskar</p>
+          <p class="team-role">Director of Avionics</p>
+        </div>
+      </div>
+      <div class="team-card reveal reveal-delay-4">
+        <div class="team-avatar">SP</div>
+        <div class="team-info">
+          <p class="team-name">Shreyansh Prusty</p>
+          <p class="team-role">Systems Architect</p>
+        </div>
+      </div>
+      <div class="team-card reveal reveal-delay-5">
+        <div class="team-avatar">AP</div>
+        <div class="team-info">
+          <p class="team-name">Aadvik Pal</p>
+          <p class="team-role">Software Engineer</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. CONTACT -->
+<section id="contact">
+  <div class="contact-inner">
+    <h2 class="contact-big reveal">LET'S<br>BUILD<br><em>RELIABLE</em><br>SYSTEMS</h2>
+    <form class="contact-form reveal" onsubmit="return false;">
+      <input type="text"  placeholder="Your Name">
+      <input type="email" placeholder="Email Address">
+      <textarea class="full" placeholder="Describe your project..."></textarea>
+      <button type="submit" class="btn-send">Send Inquiry →</button>
+    </form>
+  </div>
+</section>
+
+<!-- 8. FOOTER -->
+<footer>
+  <span class="footer-logo">UPLINK SYSTEMS</span>
+  <p class="footer-copy">© 2026 UPLINK SYSTEMS. ALL RIGHTS RESERVED.</p>
+  <ul class="footer-links">
+    <li><a href="#">LinkedIn</a></li>
+    <li><a href="#">Twitter</a></li>
+    <li><a href="#">Press</a></li>
+    <li><a href="#">Careers</a></li>
+  </ul>
+</footer>
+
+<script>
+/* ---- Hamburger ---- */
+const hamburger = document.getElementById('hamburger');
+const navLinks  = document.getElementById('navLinks');
+hamburger.addEventListener('click', () => {
+  hamburger.classList.toggle('open');
+  navLinks.classList.toggle('open');
+  document.body.style.overflow = navLinks.classList.contains('open') ? 'hidden' : '';
+});
+function closeNav() {
+  hamburger.classList.remove('open');
+  navLinks.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+/* ---- Custom cursor (desktop only) ---- */
+if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cursor = document.getElementById('cursor');
+  const ring   = document.getElementById('cursorRing');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+
+    // trailing dot effect
+    const dot = document.createElement('div');
+    dot.className = 'cursor-dot';
+    dot.style.left = mx + 'px'; dot.style.top = my + 'px';
+    document.body.appendChild(dot);
+    setTimeout(() => dot.remove(), 600);
+  });
+  (function loop() {
+    rx += (mx - rx) * 0.12; ry += (my - ry) * 0.12;
+    ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    requestAnimationFrame(loop);
+  })();
+  document.querySelectorAll('a, button, .tech-card, .team-card, .project-item').forEach(el => {
+    el.addEventListener('mouseenter', () => { ring.style.width = ring.style.height = '54px'; });
+    el.addEventListener('mouseleave', () => { ring.style.width = ring.style.height = '36px'; });
+  });
+}
+
+/* ---- Starfield ---- */
+const canvas = document.getElementById('starfield');
+const ctx    = canvas.getContext('2d');
+let stars = [];
+
+function initStars() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const count = Math.min(Math.round(canvas.width * canvas.height / 5200), 400);
+  stars = Array.from({ length: count }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 1.1 + 0.1,
+    ts: Math.random() * 0.006 + 0.002,
+    to: Math.random() * Math.PI * 2
+  }));
+}
+
+let t = 0;
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  t += 0.016;
+  stars.forEach(s => {
+    const op = 0.12 + 0.5 * (0.5 + 0.5 * Math.sin(t * s.ts * 60 + s.to));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(240,237,232,${op})`;
+    ctx.fill();
+  });
+  requestAnimationFrame(draw);
+}
+initStars(); draw();
+window.addEventListener('resize', initStars);
+
+/* ---- Scroll reveal ---- */
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+  });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* ---- Progress bar ---- */
+const progressBarEl = document.getElementById('progressBar');
+window.addEventListener('scroll', () => {
+  const scroll = document.documentElement.scrollTop;
+  const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+  progressBarEl.style.width = (scroll / height * 100) + '%';
+
+  // parallax shift for starfield (moves slower than content)
+  canvas.style.transform = `translateY(${scroll * 0.3}px)`;
+});
+
+/* ---- Shooting stars removed ---- */
+
+
+</script>
+</body>
+</html>
